@@ -1,2 +1,2 @@
-# Paper6-open-source
+# Paper6 verson 1.0
 The open-source version of Paper6
