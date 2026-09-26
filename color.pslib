@@ -1,0 +1,67 @@
+// color.pslib
+// Paper6 标准库 — 颜色操作
+
+value rgb(r, g, b) {
+    Value c = Value("color", "");
+    c.mapVal["r"] = r;
+    c.mapVal["g"] = g;
+    c.mapVal["b"] = b;
+    return c;
+}
+
+value rgba(r, g, b, a) {
+    Value c = Value("color", "");
+    c.mapVal["r"] = r;
+    c.mapVal["g"] = g;
+    c.mapVal["b"] = b;
+    c.mapVal["a"] = a;
+    return c;
+}
+
+value parseColor(hex) {
+    std::string h = hex.asString();
+    if (h.size() < 7) return Value();
+    unsigned long val = 0;
+    try { val = std::stoul(h.substr(1), nullptr, 16); }
+    catch (...) { return Value(); }
+    Value c = Value("color", "");
+    c.mapVal["r"] = (val >> 16) & 0xFF;
+    c.mapVal["g"] = (val >> 8) & 0xFF;
+    c.mapVal["b"] = val & 0xFF;
+    return c;
+}
+
+value toHex(c) {
+    long long r = c.mapVal.count("r") ? c.mapVal["r"].asInt() : 0;
+    long long g = c.mapVal.count("g") ? c.mapVal["g"].asInt() : 0;
+    long long b = c.mapVal.count("b") ? c.mapVal["b"].asInt() : 0;
+    char buf[8];
+    sprintf(buf, "#%02X%02X%02X", r, g, b);
+    return std::string(buf);
+}
+
+value blend(c1, c2, ratio) {
+    double r = ratio.asFloat();
+    long long R = (long long)((double)c1.mapVal["r"].asInt() * (1 - r) + (double)c2.mapVal["r"].asInt() * r);
+    long long G = (long long)((double)c1.mapVal["g"].asInt() * (1 - r) + (double)c2.mapVal["g"].asInt() * r);
+    long long B = (long long)((double)c1.mapVal["b"].asInt() * (1 - r) + (double)c2.mapVal["b"].asInt() * r);
+    return rgb(R, G, B);
+}
+
+value darken(c, amount) {
+    long long r = c.mapVal["r"].asInt() - amount.asInt();
+    long long g = c.mapVal["g"].asInt() - amount.asInt();
+    long long b = c.mapVal["b"].asInt() - amount.asInt();
+    if (r < 0) r = 0; if (r > 255) r = 255;
+    if (g < 0) g = 0; if (g > 255) g = 255;
+    if (b < 0) b = 0; if (b > 255) b = 255;
+    return rgb(r, g, b);
+}
+
+value lighten(c, amount) {
+    return darken(c, -amount.asInt());
+}
+
+value mix(c1, c2, ratio) {
+    return blend(c1, c2, ratio);
+}

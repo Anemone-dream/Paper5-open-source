@@ -1,0 +1,125 @@
+// dict.pslib
+// Paper6 标准库 — 字典/Map 操作
+
+// ===== 基本操作 =====
+
+value dictSize(dict) {
+    return (long long)dict.mapVal.size();
+}
+
+value dictIsEmpty(dict) {
+    return dict.mapVal.empty();
+}
+
+value dictHas(dict, key) {
+    return dict.mapVal.count(key.asString()) > 0;
+}
+value dictContains = dictHas;
+
+value dictGet(dict, key) {
+    std::string k = key.asString();
+    if (!dict.mapVal.count(k)) return Value();
+    return dict.mapVal[k];
+}
+value dictAt = dictGet;
+
+value dictSet(dict, key, value) {
+    dict.mapVal[key.asString()] = value;
+    return dict;
+}
+value dictAdd = dictSet;
+value dictUpdate = dictSet;
+
+value dictDelete(dict, key) {
+    dict.mapVal.erase(key.asString());
+    return dict;
+}
+value dictRemove = dictDelete;
+
+value dictClear(dict) {
+    dict.mapVal.clear();
+    return dict;
+}
+
+// ===== 遍历 =====
+
+value dictKeys(dict) {
+    std::vector<Value> keys;
+    for (const auto& p : dict.mapVal) keys.push_back(p.first);
+    return Value(keys);
+}
+
+value dictValues(dict) {
+    std::vector<Value> values;
+    for (const auto& p : dict.mapVal) values.push_back(p.second);
+    return Value(values);
+}
+
+value dictItems(dict) {
+    std::vector<Value> items;
+    for (const auto& p : dict.mapVal) {
+        items.push_back(Value(std::vector<Value>{p.first, p.second}));
+    }
+    return Value(items);
+}
+
+// ===== 合并 =====
+
+value dictMerge(a, b) {
+    Value result = a;
+    for (const auto& p : b.mapVal) {
+        result.mapVal[p.first] = p.second;
+    }
+    return result;
+}
+
+value dictCopy(dict) {
+    Value result = Value::makeObject(dict.typeName);
+    result.mapVal = dict.mapVal;
+    return result;
+}
+
+// ===== 查询 =====
+
+value dictFind(dict, value) {
+    for (const auto& p : dict.mapVal) {
+        if (p.second == value) return p.first;
+    }
+    return "";
+}
+
+value dictCount(dict, value) {
+    long long c = 0;
+    for (const auto& p : dict.mapVal) {
+        if (p.second == value) c++;
+    }
+    return c;
+}
+
+// ===== 过滤 =====
+
+value dictFilter(dict, fnName) {
+    Value result = Value::makeObject(dict.typeName);
+    for (const auto& p : dict.mapVal) {
+        if (p.second[fnName]().asBool()) result.mapVal[p.first] = p.second;
+    }
+    return result;
+}
+
+value dictMap(dict, fnName) {
+    Value result = Value::makeObject(dict.typeName);
+    for (const auto& p : dict.mapVal) {
+        result.mapVal[p.first] = p.second[fnName]();
+    }
+    return result;
+}
+
+// ===== 转换 =====
+
+value dictToArray(dict) {
+    std::vector<Value> arr;
+    for (const auto& p : dict.mapVal) {
+        arr.push_back(Value(std::vector<Value>{p.first, p.second}));
+    }
+    return Value(arr);
+}

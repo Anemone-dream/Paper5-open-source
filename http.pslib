@@ -1,0 +1,68 @@
+// http.pslib
+// Paper6 标准库 — HTTP 请求 (WinINet)
+// 依赖: windows.h (wininet)
+
+value httpGet(url) {
+    HINTERNET hSession = InternetOpenA("Paper6/1.0", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    if (!hSession) return Value();
+    HINTERNET hConnect = InternetOpenUrlA(hSession, url.asString().c_str(), NULL, 0, INTERNET_FLAG_RELOAD, 0);
+    if (!hConnect) { InternetCloseHandle(hSession); return Value(); }
+    char buffer[4096];
+    DWORD bytesRead = 0;
+    std::string response;
+    while (InternetReadFile(hConnect, buffer, sizeof(buffer), &bytesRead) && bytesRead > 0) {
+        response.append(buffer, bytesRead);
+    }
+    InternetCloseHandle(hConnect);
+    InternetCloseHandle(hSession);
+    return response;
+}
+
+value httpPost(url, body) {
+    HINTERNET hSession = InternetOpenA("Paper6/1.0", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    if (!hSession) return Value();
+    std::string contentType = "Content-Type: application/x-www-form-urlencoded\r\n";
+    HINTERNET hConnect = HttpOpenRequestA(hSession, "POST", url.asString().c_str(), NULL, NULL, NULL, INTERNET_FLAG_RELOAD, 0);
+    if (!hConnect) { InternetCloseHandle(hSession); return Value(); }
+    std::string postData = body.asString();
+    DWORD totalLen = postData.size();
+    BOOL sent = HttpSendRequestA(hConnect, contentType.c_str(), (DWORD)contentType.size(), (LPVOID)postData.c_str(), totalLen);
+    if (!sent) { InternetCloseHandle(hConnect); InternetCloseHandle(hSession); return Value(); }
+    char buffer[4096];
+    DWORD bytesRead = 0;
+    std::string response;
+    while (InternetReadFile(hConnect, buffer, sizeof(buffer), &bytesRead) && bytesRead > 0) {
+        response.append(buffer, bytesRead);
+    }
+    InternetCloseHandle(hConnect);
+    InternetCloseHandle(hSession);
+    return response;
+}
+
+value httpHead(url) {
+    HINTERNET hSession = InternetOpenA("Paper6/1.0", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    if (!hSession) return Value();
+    HINTERNET hConnect = HttpOpenRequestA(hSession, "HEAD", url.asString().c_str(), NULL, NULL, NULL, INTERNET_FLAG_RELOAD, 0);
+    if (!hConnect) { InternetCloseHandle(hSession); return Value(); }
+    BOOL sent = HttpSendRequestA(hConnect, NULL, 0, NULL, 0);
+    if (!sent) { InternetCloseHandle(hConnect); InternetCloseHandle(hSession); return Value(); }
+    DWORD statusCode = 200;
+    DWORD size = sizeof(statusCode);
+    InternetQueryDataAvailable(hConnect, &size, 0, 0);
+    InternetCloseHandle(hConnect);
+    InternetCloseHandle(hSession);
+    return statusCode;
+}
+
+value httpStatus(url) {
+    HINTERNET hSession = InternetOpenA("Paper6/1.0", INTERNET_OPEN_TYPE_PRECONFIG, NULL, NULL, 0);
+    if (!hSession) return -1;
+    HINTERNET hConnect = InternetOpenUrlA(hSession, url.asString().c_str(), NULL, 0, INTERNET_FLAG_RELOAD, 0);
+    if (!hConnect) { InternetCloseHandle(hSession); return -1; }
+    DWORD statusCode = 200;
+    DWORD size = sizeof(statusCode);
+    HttpQueryInfoA(hConnect, HTTP_QUERY_STATUS_CODE, &statusCode, &size, NULL);
+    InternetCloseHandle(hConnect);
+    InternetCloseHandle(hSession);
+    return (long long)statusCode;
+}

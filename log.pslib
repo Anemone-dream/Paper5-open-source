@@ -1,0 +1,68 @@
+// log.pslib
+// Paper6 标准库 — 结构化日志
+
+value logInit(path, level) {
+    // level: 0=DEBUG, 1=INFO, 2=WARN, 3=ERROR
+    std::string _path = path.asString();
+    int _level = level.asInt();
+    // Store log file path and level in a persistent Value
+    Value state = Value::makeObject("logger");
+    state.mapVal["path"] = _path;
+    state.mapVal["level"] = _level;
+    state.mapVal["count"] = 0LL;
+    return state;
+}
+
+value logDebug(logObj, msg) {
+    if (logObj.mapVal.count("level") && logObj.mapVal["level"].asInt() > 0) return 0;
+    _logWrite(logObj, "[DEBUG]", msg.asString());
+    return 0;
+}
+
+value logInfo(logObj, msg) {
+    if (logObj.mapVal.count("level") && logObj.mapVal["level"].asInt() > 1) return 0;
+    _logWrite(logObj, "[INFO] ", msg.asString());
+    return 0;
+}
+
+value logWarn(logObj, msg) {
+    if (logObj.mapVal.count("level") && logObj.mapVal["level"].asInt() > 2) return 0;
+    _logWrite(logObj, "[WARN] ", msg.asString());
+    return 0;
+}
+
+value logError(logObj, msg) {
+    _logWrite(logObj, "[ERROR]", msg.asString());
+    return 0;
+}
+
+void _logWrite(Value& logObj, std::string tag, std::string msg) {
+    std::string path = logObj.mapVal.count("path") ? logObj.mapVal["path"].asString() : "";
+    if (path.empty()) {
+        printf("%s %s\n", tag.c_str(), msg.c_str());
+        return;
+    }
+    // Format: [TIMESTAMP] [TAG] MESSAGE
+    auto now = std::chrono::system_clock::now();
+    auto time_t_now = std::chrono::system_clock::to_time_t(now);
+    struct tm tm_buf;
+    localtime_s(&tm_buf, &time_t_now);
+    char timeBuf[32];
+    strftime(timeBuf, sizeof(timeBuf), "%Y-%m-%d %H:%M:%S", &tm_buf);
+    std::string line = std::string(timeBuf) + " " + tag + " " + msg + "\n";
+    std::ofstream f(path, std::ios::app);
+    if (f.is_open()) {
+        f << line;
+        f.close();
+    } else {
+        printf("%s", line.c_str());
+    }
+    // increment count
+    if (logObj.mapVal.count("count")) {
+        logObj.mapVal["count"] = logObj.mapVal["count"].asInt() + 1;
+    }
+}
+
+value logCount(logObj) {
+    return logObj.mapVal.count("count") ? logObj.mapVal["count"].asInt() : 0;
+}

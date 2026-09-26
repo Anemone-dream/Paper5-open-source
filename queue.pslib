@@ -1,0 +1,130 @@
+// queue.pslib
+// Paper6 标准库 — 队列（FIFO）
+
+value createQueue() {
+    return Value::makeObject("queue");
+}
+
+value qPush(q, item) {
+    q.arrayVal.push_back(item);
+    return q;
+}
+
+value qPop(q) {
+    if (q.arrayVal.empty()) return Value();
+    Value first = q.arrayVal[0];
+    q.arrayVal.erase(q.arrayVal.begin());
+    return first;
+}
+
+value qPeek(q) {
+    if (q.arrayVal.empty()) return Value();
+    return q.arrayVal[0];
+}
+
+value qSize(q) {
+    return (long long)q.arrayVal.size();
+}
+
+value qIsEmpty(q) {
+    return q.arrayVal.empty();
+}
+
+value qClear(q) {
+    q.arrayVal.clear();
+    return q;
+}
+
+// ===== 双端队列 =====
+
+value createDeque() {
+    return Value::makeObject("deque");
+}
+
+value dqPushFront(dq, item) {
+    dq.arrayVal.insert(dq.arrayVal.begin(), item);
+    return dq;
+}
+
+value dqPushBack(dq, item) {
+    dq.arrayVal.push_back(item);
+    return dq;
+}
+
+value dqPopFront(dq) {
+    if (dq.arrayVal.empty()) return Value();
+    Value first = dq.arrayVal[0];
+    dq.arrayVal.erase(dq.arrayVal.begin());
+    return first;
+}
+
+value dqPopBack(dq) {
+    if (dq.arrayVal.empty()) return Value();
+    Value last = dq.arrayVal.back();
+    dq.arrayVal.pop_back();
+    return last;
+}
+
+value dqFront(dq) {
+    if (dq.arrayVal.empty()) return Value();
+    return dq.arrayVal[0];
+}
+
+value dqBack(dq) {
+    if (dq.arrayVal.empty()) return Value();
+    return dq.arrayVal.back();
+}
+
+value dqSize(dq) {
+    return (long long)dq.arrayVal.size();
+}
+
+value dqIsEmpty(dq) {
+    return dq.arrayVal.empty();
+}
+
+// ===== 优先队列（简单排序实现） =====
+
+value heapPush(hpq, item) {
+    hpq.arrayVal.push_back(item);
+    int i = (int)hpq.arrayVal.size() - 1;
+    while (i > 0) {
+        int parent = (i - 1) / 2;
+        if ((double)hpq.arrayVal[parent] <= (double)hpq.arrayVal[i]) break;
+        Value tmp = hpq.arrayVal[parent];
+        hpq.arrayVal[parent] = hpq.arrayVal[i];
+        hpq.arrayVal[i] = tmp;
+        i = parent;
+    }
+    return hpq;
+}
+
+value heapPop(hpq) {
+    if (hpq.arrayVal.empty()) return Value();
+    Value min = hpq.arrayVal[0];
+    hpq.arrayVal[0] = hpq.arrayVal.back();
+    hpq.arrayVal.pop_back();
+    int i = 0;
+    while (true) {
+        int smallest = i;
+        int left = 2 * i + 1;
+        int right = 2 * i + 2;
+        if (left < (int)hpq.arrayVal.size() && (double)hpq.arrayVal[left] < (double)hpq.arrayVal[smallest]) smallest = left;
+        if (right < (int)hpq.arrayVal.size() && (double)hpq.arrayVal[right] < (double)hpq.arrayVal[smallest]) smallest = right;
+        if (smallest == i) break;
+        Value tmp = hpq.arrayVal[i];
+        hpq.arrayVal[i] = hpq.arrayVal[smallest];
+        hpq.arrayVal[smallest] = tmp;
+        i = smallest;
+    }
+    return min;
+}
+
+value heapPeek(hpq) {
+    if (hpq.arrayVal.empty()) return Value();
+    return hpq.arrayVal[0];
+}
+
+value heapSize(hpq) {
+    return (long long)hpq.arrayVal.size();
+}

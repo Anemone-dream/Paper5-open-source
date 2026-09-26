@@ -1,0 +1,43 @@
+// stack.pslib
+// Paper6 标准库 — 栈（LIFO）
+
+value createStack() {
+    return Value::makeObject("stack");
+}
+
+value push(stk, item) {
+    stk.arrayVal.push_back(item);
+    return stk;
+}
+
+value pop(stk) {
+    if (stk.arrayVal.empty()) return Value();
+    Value top = stk.arrayVal.back();
+    stk.arrayVal.pop_back();
+    return top;
+}
+
+value peek(stk) {
+    if (stk.arrayVal.empty()) return Value();
+    return stk.arrayVal.back();
+}
+
+// size/isEmpty 已在 container.pslib 中定义
+
+value clear(stk) {
+    stk.arrayVal.clear();
+    return stk;
+}
+
+// ===== 反转栈 =====
+
+value reverseStack(stk) {
+    std::reverse(stk.arrayVal.begin(), stk.arrayVal.end());
+    return stk;
+}
+
+// ===== 克隆 =====
+
+value copyStack(stk) {
+    return Value(stk.arrayVal);
+}

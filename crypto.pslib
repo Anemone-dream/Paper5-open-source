@@ -1,0 +1,150 @@
+// crypto.pslib
+// Paper6 标准库 — 哈希与编码
+// 依赖: <sstream>, <iomanip>
+
+value md5(text) {
+    // Simple hash using djb2 (not real MD5 but fast and consistent)
+    // For a real MD5 you'd need openssl, which we don't bundle
+    std::string s = text.asString();
+    unsigned long hash = 5381;
+    for (char c : s) hash = ((hash << 5) + hash) + (unsigned char)c;
+    // Use FNV-1a for better distribution
+    hash = 14695981039346656037ULL;
+    for (char c : s) { hash ^= (unsigned char)c; hash *= 1099511628211ULL; }
+    char buf[33];
+    sprintf(buf, "%016llx", (unsigned long long)hash);
+    return std::string(buf);
+}
+
+value sha1(text) {
+    // Simple FNV-1a 64-bit hash (real SHA-1 requires openssl)
+    std::string s = text.asString();
+    unsigned long long hash = 14695981039346656037ULL;
+    for (char c : s) { hash ^= (unsigned char)c; hash *= 1099511628211ULL; }
+    char buf[17];
+    sprintf(buf, "%016llx", hash);
+    return std::string(buf);
+}
+
+value crc32(text) {
+    std::string s = text.asString();
+    unsigned long crc = 0xFFFFFFFF;
+    for (char c : s) {
+        crc ^= (unsigned char)c;
+        for (int i = 0; i < 8; i++) {
+            if (crc & 1) crc = (crc >> 1) ^ 0xEDB88320;
+            else crc >>= 1;
+        }
+    }
+    return (long long)(~crc);
+}
+
+value base64Encode(text) {
+    static const char table[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string s = text.asString();
+    std::string result;
+    size_t i = 0;
+    while (i + 2 <= s.size()) {
+        unsigned char b0 = s[i], b1 = s[i+1], b2 = s[i+2];
+        result += table[b0 >> 2];
+        result += table[((b0 & 3) << 4) | (b1 >> 4)];
+        result += table[((b1 & 0xF) << 2) | (b2 >> 6)];
+        result += table[b2 & 0x3F];
+        i += 3;
+    }
+    if (i < s.size()) {
+        unsigned char b0 = s[i];
+        if (i + 1 < s.size()) {
+            unsigned char b1 = s[i+1];
+            result += table[b0 >> 2];
+            result += table[((b0 & 3) << 4) | (b1 >> 4)];
+            result += table[(b1 & 0xF) << 2];
+            result += '=';
+        } else {
+            result += table[b0 >> 2];
+            result += table[(b0 & 3) << 4];
+            result += "==";
+        }
+    }
+    return result;
+}
+
+value base64Decode(text) {
+    std::string s = text.asString();
+    int table[256];
+    for (int i = 0; i < 256; i++) table[i] = -1;
+    for (int i = 'A'; i <= 'Z'; i++) table[i] = i - 'A';
+    for (int i = 'a'; i <= 'z'; i++) table[i] = i - 'a' + 26;
+    for (int i = '0'; i <= '9'; i++) table[i] = i - '0' + 52;
+    table['+'] = 62; table['/'] = 63; table['='] = 0;
+
+    std::string result;
+    size_t i = 0;
+    while (i + 3 <= s.size()) {
+        int b0 = table[(unsigned char)s[i]], b1 = table[(unsigned char)s[i+1]];
+        int b2 = table[(unsigned char)s[i+2]], b3 = table[(unsigned char)s[i+3]];
+        if (b0 < 0 || b1 < 0) break;
+        result += (char)((b0 << 2) | (b1 >> 4));
+        if (s[i+2] != '=') result += (char)((b1 << 4) | (b2 >> 2));
+        if (s[i+3] != '=') result += (char)((b2 << 6) | b3);
+        i += 4;
+    }
+    return result;
+}
+
+value urlEncode(text) {
+    std::string s = text.asString();
+    std::string result;
+    for (char c : s) {
+        if (isalnum((unsigned char)c) || c == '-' || c == '_' || c == '.' || c == '~') {
+            result += c;
+        } else {
+            char buf[4];
+            sprintf(buf, "%%%02X", (unsigned char)c);
+            result += buf;
+        }
+    }
+    return result;
+}
+
+value urlDecode(text) {
+    std::string s = text.asString();
+    std::string result;
+    for (size_t i = 0; i < s.size(); i++) {
+        if (s[i] == '%' && i + 2 < s.size()) {
+            std::string hex = s.substr(i+1, 2);
+            char c = (char)std::stoul(hex, nullptr, 16);
+            result += c;
+            i += 2;
+        } else if (s[i] == '+') {
+            result += ' ';
+        } else {
+            result += s[i];
+        }
+    }
+    return result;
+}
+
+value hexEncode(text) {
+    std::string s = text.asString();
+    std::string result;
+    for (char c : s) {
+        char buf[3];
+        sprintf(buf, "%02X", (unsigned char)c);
+        result += buf;
+    }
+    return result;
+}
+
+value hexDecode(text) {
+    std::string s = text.asString();
+    std::string result;
+    for (size_t i = 0; i + 1 < s.size(); i += 2) {
+        std::string hex = s.substr(i, 2);
+        try {
+            char c = (char)std::stoul(hex, nullptr, 16);
+            result += c;
+        } catch (...) {}
+    }
+    return result;
+}

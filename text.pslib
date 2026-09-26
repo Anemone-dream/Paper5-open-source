@@ -1,0 +1,189 @@
+// text.pslib
+// Paper6 标准库 — 文本处理
+
+value length(s) {
+    return (long long)s.asString().size();
+}
+
+value substring(s, start, end) {
+    std::string str = s.asString();
+    long long a = start.asInt(), b = end.asInt();
+    if (a < 0) a = 0;
+    if (b > (long long)str.size()) b = (long long)str.size();
+    return str.substr(a, b - a);
+}
+
+value left(s, n) {
+    long long len = n.asInt();
+    if (len < 0) len = 0;
+    return s.asString().substr(0, (size_t)len);
+}
+
+value right(s, n) {
+    long long len = n.asInt();
+    if (len < 0) len = 0;
+    std::string str = s.asString();
+    if (len >= (long long)str.size()) return str;
+    return str.substr(str.size() - (size_t)len);
+}
+
+value trim(s) {
+    std::string str = s.asString();
+    size_t start = str.find_first_not_of(" \t\n\r");
+    if (start == std::string::npos) return "";
+    size_t end = str.find_last_not_of(" \t\n\r");
+    return str.substr(start, end - start + 1);
+}
+
+value trimLeft(s) {
+    std::string str = s.asString();
+    size_t start = str.find_first_not_of(" \t\n\r");
+    if (start == std::string::npos) return "";
+    return str.substr(start);
+}
+
+value trimRight(s) {
+    std::string str = s.asString();
+    size_t end = str.find_last_not_of(" \t\n\r");
+    if (end == std::string::npos) return "";
+    return str.substr(0, end + 1);
+}
+
+value upper(s) {
+    std::string str = s.asString();
+    for (char& c : str) c = (char)toupper((unsigned char)c);
+    return str;
+}
+
+value lower(s) {
+    std::string str = s.asString();
+    for (char& c : str) c = (char)tolower((unsigned char)c);
+    return str;
+}
+
+value repeat(s, n) {
+    std::string str = s.asString();
+    long long count = n.asInt();
+    if (count < 0) count = 0;
+    std::string result;
+    for (long long i = 0; i < count; i++) result += str;
+    return result;
+}
+
+value padLeft(s, width, ch) {
+    std::string str = s.asString();
+    long long w = width.asInt();
+    std::string c = ch.asString();
+    char pc = c.empty() ? ' ' : c[0];
+    if ((long long)str.size() >= w) return str;
+    return std::string((size_t)(w - str.size()), pc) + str;
+}
+
+value padRight(s, width, ch) {
+    std::string str = s.asString();
+    long long w = width.asInt();
+    std::string c = ch.asString();
+    char pc = c.empty() ? ' ' : c[0];
+    if ((long long)str.size() >= w) return str;
+    return str + std::string((size_t)(w - str.size()), pc);
+}
+
+value center(s, width, ch) {
+    std::string str = s.asString();
+    long long w = width.asInt();
+    std::string c = ch.asString();
+    char pc = c.empty() ? ' ' : c[0];
+    if ((long long)str.size() >= w) return str;
+    long long pad = w - str.size();
+    long long leftPad = pad / 2;
+    return std::string((size_t)leftPad, pc) + str + std::string((size_t)(pad - leftPad), pc);
+}
+
+value replace(s, old, newStr) {
+    std::string str = s.asString();
+    std::string o = old.asString();
+    std::string n = newStr.asString();
+    size_t pos = 0;
+    while ((pos = str.find(o, pos)) != std::string::npos) {
+        str.replace(pos, o.size(), n);
+        pos += n.size();
+    }
+    return str;
+}
+
+value find(s, sub) {
+    size_t pos = s.asString().find(sub.asString());
+    if (pos == std::string::npos) return (long long)-1;
+    return (long long)pos;
+}
+
+value startsWith(s, prefix) {
+    std::string str = s.asString();
+    std::string p = prefix.asString();
+    if (p.size() > str.size()) return false;
+    return str.substr(0, p.size()) == p;
+}
+
+value endsWith(s, suffix) {
+    std::string str = s.asString();
+    std::string sf = suffix.asString();
+    if (sf.size() > str.size()) return false;
+    return str.substr(str.size() - sf.size()) == sf;
+}
+
+value reverse(s) {
+    std::string str = s.asString();
+    std::reverse(str.begin(), str.end());
+    return str;
+}
+
+value split(s, delim) {
+    std::string str = s.asString();
+    std::string d = delim.asString();
+    std::vector<Value> result;
+    size_t pos = 0, found;
+    while ((found = str.find(d, pos)) != std::string::npos) {
+        result.push_back(str.substr(pos, found - pos));
+        pos = found + d.size();
+    }
+    result.push_back(str.substr(pos));
+    return Value(result);
+}
+
+value join(arr, delim) {
+    std::string d = delim.asString();
+    std::string result;
+    for (size_t i = 0; i < arr.arrayVal.size(); i++) {
+        if (i > 0) result += d;
+        result += arr.arrayVal[i].toString();
+    }
+    return result;
+}
+
+value countChars(s) {
+    std::string str = s.asString();
+    std::map<char, long long> cnt;
+    for (char c : str) cnt[c]++;
+    Value result = Value::makeObject("map");
+    for (const auto& p : cnt) result.mapVal[std::string(1, p.first)] = p.second;
+    return result;
+}
+
+value words(s) {
+    std::string str = s.asString();
+    std::vector<Value> result;
+    std::string word;
+    for (char c : str) {
+        if (c == ' ' || c == '\t' || c == '\n') {
+            if (!word.empty()) { result.push_back(word); word = ""; }
+        } else {
+            word += c;
+        }
+    }
+    if (!word.empty()) result.push_back(word);
+    return Value(result);
+}
+
+value wordCount(s) {
+    return (long long)words(s).arrayVal.size();
+}

@@ -1,0 +1,49 @@
+// file.pslib
+// Paper6 标准库 — 文件操作增强
+// 注意：writeFile/readFile 等基础函数已在 io.pslib 中定义，此处仅保留增强函数
+
+value dirExists(path) {
+    return std::filesystem::is_directory(path.asString());
+}
+
+value fileSize(path) {
+    std::ifstream f(path.asString(), std::ios::binary | std::ios::ate);
+    if (!f.is_open()) return -1;
+    return (long long)f.tellg();
+}
+
+value listDir(path) {
+    std::vector<Value> result;
+    for (const auto& e : std::filesystem::directory_iterator(path.asString())) {
+        result.push_back(e.path().string());
+    }
+    return Value(result);
+}
+
+value createDir(path) {
+    return std::filesystem::create_directories(path.asString());
+}
+
+value getExt(path) {
+    std::string p = path.asString();
+    size_t dot = p.rfind('.');
+    if (dot == std::string::npos) return "";
+    return p.substr(dot);
+}
+
+value getBase(path) {
+    std::string p = path.asString();
+    size_t dot = p.rfind('.');
+    size_t slash = p.rfind('/');
+    size_t bs = p.rfind('\\');
+    size_t start = (slash > bs ? slash : bs) + 1;
+    if (dot == std::string::npos || dot < start) return p;
+    return p.substr(start, dot - start);
+}
+
+value changeExt(path, ext) {
+    std::string p = path.asString();
+    size_t dot = p.rfind('.');
+    if (dot == std::string::npos) return p + ext.asString();
+    return p.substr(0, dot) + ext.asString();
+}

@@ -1,0 +1,99 @@
+// system.pslib
+// Paper6 标准库 — 系统进程与命令执行
+
+value runCommand(cmd) {
+    // Execute command and return exit code
+    // cmd should be a full path or a command in PATH
+    std::string _cmd = utf8_to_acp(cmd.asString());
+    int result = system(_cmd.c_str());
+    return result;
+}
+
+value runCommandOutput(cmd) {
+    // Execute command and capture stdout as string
+    // Windows: use _popen
+#ifdef _WIN32
+    std::string _cmd = utf8_to_acp(cmd.asString());
+    FILE* pipe = _popen(_cmd.c_str(), "r");
+    if (!pipe) return "";
+    char buffer[4096];
+    std::string result;
+    while (fgets(buffer, sizeof(buffer), pipe) != NULL) {
+        result += buffer;
+    }
+    _pclose(pipe);
+    return result;
+#else
+    return "";
+#endif
+}
+
+value runCommandAsync(cmd, directory) {
+    // Start a process asynchronously (fire and forget)
+    std::string _cmd = cmd.asString();
+    std::string _dir = directory.asString();
+    STARTUPINFOA si = { sizeof(si) };
+    PROCESS_INFORMATION pi = {0};
+    si.dwFlags = STARTF_USESHOWWINDOW;
+    si.wShowWindow = SW_SHOWNORMAL;
+    // Build command line
+    std::string cmdLine = _cmd;
+    // Change directory if specified
+    if (!_dir.empty()) {
+        // We can't easily set cwd with CreateProcessA via string, so use shell
+        std::string shellCmd = "cmd.exe /c start \"\" /D\"" + _dir + "\" " + _cmd;
+        return (long long)WinExec(shellCmd.c_str(), SW_SHOWNORMAL);
+    }
+    if (CreateProcessA(NULL, (LPSTR)cmdLine.c_str(), NULL, NULL, FALSE, 0, NULL, NULL, &si, &pi)) {
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        return 1;
+    }
+    return 0;
+}
+
+value killProcess(pid) {
+    HANDLE h = OpenProcess(PROCESS_TERMINATE, FALSE, (DWORD)pid.asInt());
+    if (!h) return false;
+    BOOL ok = TerminateProcess(h, 0);
+    CloseHandle(h);
+    return ok;
+}
+
+value getProcessId(name) {
+    // Simple: find first process matching name (very basic)
+    HANDLE hSnapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    if (hSnapshot == INVALID_HANDLE_VALUE) return -1;
+    PROCESSENTRY32 pe;
+    pe.dwSize = sizeof(pe);
+    if (Process32First(hSnapshot, &pe)) {
+        do {
+            std::string procName = pe.szExeFile;
+            // Convert to lowercase for case-insensitive comparison
+            std::string lowerName = name.asString();
+            std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), ::tolower);
+            std::string lowerProc = procName;
+            std::transform(lowerProc.begin(), lowerProc.end(), lowerProc.begin(), ::tolower);
+            if (lowerProc == lowerName) {
+                CloseHandle(hSnapshot);
+                return (long long)pe.th32ProcessID;
+            }
+        } while (Process32Next(hSnapshot, &pe));
+    }
+    CloseHandle(hSnapshot);
+    return -1;
+}
+
+value waitProcess(pid, timeoutMs) {
+    // Wait for process to exit
+    HANDLE h = OpenProcess(SYNCHRONIZE, FALSE, (DWORD)pid.asInt());
+    if (!h) return false;
+    DWORD result = WaitForSingleObject(h, timeoutMs.asInt());
+    CloseHandle(h);
+    return result == WAIT_OBJECT_0;
+}
+
+value sleep(ms) {
+    Sleep((DWORD)ms.asInt());
+    return 0;
+}

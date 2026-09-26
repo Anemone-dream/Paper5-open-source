@@ -1,0 +1,58 @@
+// time.pslib
+// Paper6 标准库 — 时间日期
+
+value timeNow() {
+    return (double)clock() / (double)CLOCKS_PER_SEC * 1000;
+}
+
+value sleep(ms) {
+    Sleep((DWORD)ms.asInt());
+    return 0;
+}
+
+value date(year, month, day) {
+    Value d = Value::makeObject("date");
+    d.mapVal["year"] = year;
+    d.mapVal["month"] = month;
+    d.mapVal["day"] = day;
+    return d;
+}
+
+value dateNow() {
+    auto now = std::chrono::system_clock::now();
+    auto time_t_now = std::chrono::system_clock::to_time_t(now);
+    struct tm tm_buf;
+    localtime_s(&tm_buf, &time_t_now);
+    Value d = Value::makeObject("date");
+    d.mapVal["year"] = (long long)(tm_buf.tm_year + 1900);
+    d.mapVal["month"] = (long long)(tm_buf.tm_mon + 1);
+    d.mapVal["day"] = (long long)tm_buf.tm_mday;
+    d.mapVal["hour"] = (long long)tm_buf.tm_hour;
+    d.mapVal["minute"] = (long long)tm_buf.tm_min;
+    d.mapVal["second"] = (long long)tm_buf.tm_sec;
+    return d;
+}
+
+value formatTime(t) {
+    double ms = t.asFloat();
+    long long totalSec = (long long)(ms / 1000);
+    long long h = totalSec / 3600;
+    long long m = (totalSec % 3600) / 60;
+    long long s = totalSec % 60;
+    long long msec = (long long)ms % 1000;
+    char buf[32];
+    sprintf(buf, "%02lld:%02lld:%02lld.%03lld", h, m, s, msec);
+    return std::string(buf);
+}
+
+value formatDateTime(dt) {
+    long long y = dt.mapVal.count("year") ? dt.mapVal["year"].asInt() : 0;
+    long long mo = dt.mapVal.count("month") ? dt.mapVal["month"].asInt() : 0;
+    long long d = dt.mapVal.count("day") ? dt.mapVal["day"].asInt() : 0;
+    long long h = dt.mapVal.count("hour") ? dt.mapVal["hour"].asInt() : 0;
+    long long mi = dt.mapVal.count("minute") ? dt.mapVal["minute"].asInt() : 0;
+    long long s = dt.mapVal.count("second") ? dt.mapVal["second"].asInt() : 0;
+    char buf[32];
+    sprintf(buf, "%lld-%02lld-%02lld %02lld:%02lld:%02lld", y, mo, d, h, mi, s);
+    return std::string(buf);
+}

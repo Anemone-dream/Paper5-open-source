@@ -1,0 +1,49 @@
+// numeric.pslib
+// Paper6 标准库 — 数值工具
+
+value pi() { return 3.14159265358979323846; }
+value e() { return 2.71828182845904523536; }
+value sqrt2() { return 1.41421356237309504880; }
+value phi() { return 1.61803398874989484820; } // golden ratio
+value ln2() { return 0.69314718055994530942; }
+value log2e() { return 1.4426950408889634074; }
+value log10e() { return 0.43429448190325182765; }
+value degToRad(d) { return d.asFloat() * 0.017453292519943295; }
+value radToDeg(r) { return r.asFloat() * 57.29577951308232; }
+value randInt(min, max) {
+    long long lo = min.asInt(), hi = max.asInt();
+    if (lo > hi) { long long t = lo; lo = hi; hi = t; }
+    return lo + (long long)rand() % (hi - lo + 1);
+}
+value randSeed(s) {
+    srand((unsigned int)s.asInt());
+    return 0;
+}
+value lerp(a, b, t) {
+    return a.asFloat() + (b.asFloat() - a.asFloat()) * t.asFloat();
+}
+value clamp(v, min, max) {
+    double val = v.asFloat();
+    double lo = min.asFloat();
+    double hi = max.asFloat();
+    if (val < lo) return lo;
+    if (val > hi) return hi;
+    return val;
+}
+value lerpAngle(from, to, t) {
+    double f = from.asFloat(), to_d = to.asFloat(), tt = t.asFloat();
+    double diff = fmod(to_d - f + 540.0, 360.0) - 180.0;
+    return f + diff * tt;
+}
+value smoothstep(edge0, edge1, x) {
+    double e0 = edge0.asFloat(), e1 = edge1.asFloat(), xv = x.asFloat();
+    double t = clamp((xv - e0) / (e1 - e0), 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+value degrees(d) { return d.asFloat() * 57.29577951308232; }
+value radians(d) { return d.asFloat() * 0.017453292519943295; }
+value sign(x) {
+    double v = x.asFloat();
+    return v > 0 ? 1.0 : v < 0 ? -1.0 : 0.0;
+}
+value mix(a, b, t) { return lerp(a, b, t); }

@@ -1,0 +1,54 @@
+// normal.pslib
+// Paper6 标准库入口
+
+import "math.pslib";
+import "math2.pslib";
+import "string.pslib";
+import "text.pslib";
+import "array.pslib";
+import "container.pslib";
+import "list.pslib";
+import "tree.pslib";
+import "dict.pslib";
+import "set.pslib";
+import "queue.pslib";
+import "stack.pslib";
+import "io.pslib";
+import "file.pslib";
+import "win32.pslib";
+import "color.pslib";
+import "time.pslib";
+import "json.pslib";
+import "regex.pslib";
+import "crypto.pslib";
+import "http.pslib";
+import "system.pslib";
+import "numeric.pslib";
+import "log.pslib";
+
+value print(value) {
+    std::cout << value.toString() << std::endl;
+    return value;
+}
+
+value alert(text) {
+    std::wstring _t = utf8_to_wide(text.toString());
+    MessageBoxW(NULL, _t.c_str(), L"Paper6", MB_OK);
+    return 0;
+}
+
+value toNumber(s) {
+    std::string _s = s.asString();
+    if (_s.find('.') != std::string::npos) {
+        return std::stod(_s);
+    }
+    return (long long)std::stoll(_s);
+}
+
+value toString(value) {
+    return value.toString();
+}
+
+value typeOf(value) {
+    return value.typeName;
+}

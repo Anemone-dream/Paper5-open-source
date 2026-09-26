@@ -1,0 +1,218 @@
+// tree.pslib
+// Paper6 标准库 — 树形结构（对象嵌套）
+
+// ===== 基本操作 =====
+
+value treeSize(node) {
+    if (!node.isObject()) return (long long)0;
+    long long c = 1;
+    for (const auto& p : node.mapVal) {
+        if (p.second.isObject()) c += treeSize(p.second);
+        else if (p.second.isContainer()) c += p.second.arrayVal.size();
+        else c++;
+    }
+    return c;
+}
+
+value treeDepth(node) {
+    if (!node.isObject()) return 0;
+    long long maxD = 0;
+    for (const auto& p : node.mapVal) {
+        long long d = 0;
+        if (p.second.isObject()) d = treeDepth(p.second);
+        else if (p.second.isContainer()) {
+            for (const auto& v : p.second.arrayVal) {
+                if (v.isObject()) { long long t = treeDepth(v); if (t > d) d = t; }
+            }
+        }
+        if (d + 1 > maxD) maxD = d + 1;
+    }
+    return maxD;
+}
+
+// ===== 查找 =====
+
+value treeFind(node, key) {
+    if (!node.isObject()) return Value();
+    if (node.mapVal.count(key)) return node.mapVal[key];
+    for (const auto& p : node.mapVal) {
+        if (p.second.isObject()) {
+            Value r = treeFind(p.second, key);
+            if (!r.isNull()) return r;
+        }
+        if (p.second.isContainer()) {
+            for (const auto& v : p.second.arrayVal) {
+                if (v.isObject()) {
+                    Value r = treeFind(v, key);
+                    if (!r.isNull()) return r;
+                }
+            }
+        }
+    }
+    return Value();
+}
+
+value treeFindAll(node, key) {
+    std::vector<Value> result;
+    _treeFindAll(node, key, result);
+    return Value(result);
+}
+
+void _treeFindAll(const Value& node, const std::string& key, std::vector<Value>& result) {
+    if (!node.isObject()) return;
+    if (node.mapVal.count(key)) result.push_back(node.mapVal[key]);
+    for (const auto& p : node.mapVal) {
+        if (p.second.isObject()) _treeFindAll(p.second, key, result);
+        if (p.second.isContainer()) {
+            for (const auto& v : p.second.arrayVal) {
+                if (v.isObject()) _treeFindAll(v, key, result);
+            }
+        }
+    }
+}
+
+value treeSearch(node, predicate) {
+    if (!node.isObject()) return Value();
+    for (const auto& p : node.mapVal) {
+        if (p.second.isObject()) {
+            Value r = treeSearch(p.second, predicate);
+            if (!r.isNull()) return r;
+        }
+        if (p.second.isContainer()) {
+            for (const auto& v : p.second.arrayVal) {
+                if (v.isObject()) {
+                    Value r = treeSearch(v, predicate);
+                    if (!r.isNull()) return r;
+                }
+            }
+        }
+    }
+    Value cond = node[predicate]();
+    if (cond.asBool()) return node;
+    return Value();
+}
+
+// ===== 遍历 =====
+
+value treePreOrder(node) {
+    std::vector<Value> result;
+    _treePreOrder(node, result);
+    return Value(result);
+}
+
+void _treePreOrder(const Value& node, std::vector<Value>& result) {
+    if (!node.isObject()) return;
+    result.push_back(node);
+    for (const auto& p : node.mapVal) {
+        if (p.second.isObject()) _treePreOrder(p.second, result);
+        if (p.second.isContainer()) {
+            for (const auto& v : p.second.arrayVal) {
+                if (v.isObject()) _treePreOrder(v, result);
+            }
+        }
+    }
+}
+
+value treeKeys(node) {
+    if (!node.isObject()) return Value(std::vector<Value>{});
+    std::vector<Value> keys;
+    for (const auto& p : node.mapVal) {
+        keys.push_back(p.first);
+    }
+    return Value(keys);
+}
+
+value treeValues(node) {
+    if (!node.isObject()) return Value(std::vector<Value>{});
+    std::vector<Value> vals;
+    for (const auto& p : node.mapVal) {
+        vals.push_back(p.second);
+    }
+    return Value(vals);
+}
+
+// ===== 修改 =====
+
+value treeSet(node, path, value) {
+    // path 如 "a.b.c"
+    if (!node.isObject()) return node;
+    std::vector<std::string> parts;
+    std::string cur;
+    for (char c : path) {
+        if (c == '.') { parts.push_back(cur); cur = ""; }
+        else cur += c;
+    }
+    if (!cur.empty()) parts.push_back(cur);
+    _treeSet(node, parts, 0, value);
+    return node;
+}
+
+bool _treeSet(Value& node, const std::vector<std::string>& parts, int idx, const Value& val) {
+    if (idx >= (int)parts.size()) return false;
+    if (!node.isObject()) return false;
+    if (idx == (int)parts.size() - 1) {
+        node.mapVal[parts[idx]] = val;
+        return true;
+    }
+    if (!node.mapVal.count(parts[idx])) return false;
+    if (!node.mapVal[parts[idx]].isObject()) return false;
+    return _treeSet(node.mapVal[parts[idx]], parts, idx + 1, val);
+}
+
+value treeDelete(node, key) {
+    if (!node.isObject()) return node;
+    node.mapVal.erase(key);
+    return node;
+}
+
+// ===== 转换 =====
+
+value treeToFlat(node) {
+    std::map<std::string, Value> flat;
+    _treeToFlat(node, "", flat);
+    Value result = Value::makeObject("map");
+    for (const auto& p : flat) result.mapVal[p.first] = p.second;
+    return result;
+}
+
+void _treeToFlat(const Value& node, const std::string& prefix, std::map<std::string, Value>& flat) {
+    if (!node.isObject()) return;
+    for (const auto& p : node.mapVal) {
+        std::string key = prefix.empty() ? p.first : prefix + "." + p.first;
+        if (p.second.isObject()) {
+            _treeToFlat(p.second, key, flat);
+        } else {
+            flat[key] = p.second;
+        }
+    }
+}
+
+// ===== 复制/合并 =====
+
+value treeCopy(node) {
+    Value result = Value::makeObject(node.typeName);
+    for (const auto& p : node.mapVal) {
+        if (p.second.isObject()) result.mapVal[p.first] = treeCopy(p.second);
+        else if (p.second.isContainer()) {
+            std::vector<Value> arr;
+            for (const auto& v : p.second.arrayVal) {
+                if (v.isObject()) arr.push_back(treeCopy(v));
+                else arr.push_back(v);
+            }
+            result.mapVal[p.first] = Value(arr);
+        }
+        else result.mapVal[p.first] = p.second;
+    }
+    return result;
+}
+
+value treeMerge(base, override) {
+    if (!base.isObject() || !override.isObject()) return override;
+    for (const auto& p : override.mapVal) {
+        if (p.second.isObject() && base.mapVal.count(p.first) && base.mapVal[p.first].isObject()) {
+            base.mapVal[p.first] = treeMerge(base.mapVal[p.first], p.second);
+        }
+        else base.mapVal[p.first] = p.second;
+    }
+    return base;
+}

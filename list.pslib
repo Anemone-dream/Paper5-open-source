@@ -1,0 +1,82 @@
+// list.pslib
+// Paper6 标准库 — 链表式操作（顺序、逆序、旋转等）
+
+value listReverse(lst) {
+    std::reverse(lst.arrayVal.begin(), lst.arrayVal.end());
+    return lst;
+}
+
+value listRotateLeft(lst, n) {
+    if (lst.arrayVal.empty()) return lst;
+    long long len = (long long)lst.arrayVal.size();
+    if (len <= 1) return lst;
+    n = ((n % len) + len) % len;
+    if (n == 0) return lst;
+    lst.arrayVal.erase(lst.arrayVal.begin(), lst.arrayVal.begin() + (size_t)n);
+    for (long long i = 0; i < n; i++) {
+        lst.arrayVal.push_back(lst.arrayVal[0]);
+    }
+    return lst;
+}
+
+value listRotateRight(lst, n) {
+    if (lst.arrayVal.empty()) return lst;
+    long long len = (long long)lst.arrayVal.size();
+    if (len <= 1) return lst;
+    n = ((n % len) + len) % len;
+    if (n == 0) return lst;
+    for (long long i = 0; i < n; i++) {
+        Value last = lst.arrayVal.back();
+        lst.arrayVal.pop_back();
+        lst.arrayVal.insert(lst.arrayVal.begin(), last);
+    }
+    return lst;
+}
+
+value listShuffle(lst) {
+    for (long long i = (long long)lst.arrayVal.size() - 1; i > 0; i--) {
+        long long j = (long long)(rand() % ((long long)i + 1));
+        Value tmp = lst.arrayVal[(size_t)i];
+        lst.arrayVal[(size_t)i] = lst.arrayVal[(size_t)j];
+        lst.arrayVal[(size_t)j] = tmp;
+    }
+    return lst;
+}
+
+value listChunk(lst, size) {
+    long long n = size.asInt();
+    if (n <= 0) n = 1;
+    std::vector<Value> result;
+    for (size_t i = 0; i < lst.arrayVal.size(); i += (size_t)n) {
+        std::vector<Value> chunk;
+        for (size_t j = i; j < i + (size_t)n && j < lst.arrayVal.size(); j++) {
+            chunk.push_back(lst.arrayVal[j]);
+        }
+        result.push_back(Value(chunk));
+    }
+    return Value(result);
+}
+
+value listGroupBy(lst, keyFn) {
+    std::map<std::string, std::vector<Value>> groups;
+    for (const auto& v : lst.arrayVal) {
+        groups[v[keyFn]().toString()].push_back(v);
+    }
+    Value result = Value::makeObject("map");
+    for (auto& [k, vals] : groups) {
+        result.mapVal[k] = Value(vals);
+    }
+    return result;
+}
+
+value listFlatten(lst) {
+    std::vector<Value> result;
+    for (const auto& v : lst.arrayVal) {
+        if (v.isContainer()) {
+            for (const auto& item : v.arrayVal) result.push_back(item);
+        } else {
+            result.push_back(v);
+        }
+    }
+    return Value(result);
+}

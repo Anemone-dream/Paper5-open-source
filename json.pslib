@@ -1,0 +1,208 @@
+// json.pslib
+// Paper6 标准库 — JSON 解析与生成
+// 轻量实现，依赖 C++ 标准库 (sstream, string)
+
+value jsonParse(text) {
+    std::string s = text.asString();
+    size_t pos = 0;
+    Value result = _parseValue(s, pos);
+    return result;
+}
+
+value _parseValue(std::string& s, size_t& pos) {
+    // skip whitespace
+    while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t' || s[pos] == '\n' || s[pos] == '\r')) pos++;
+    if (pos >= s.size()) return Value();
+
+    char c = s[pos];
+    if (c == '"') {
+        // string
+        pos++; // skip quote
+        std::string str;
+        while (pos < s.size() && s[pos] != '"') {
+            if (s[pos] == '\\' && pos + 1 < s.size()) {
+                pos++;
+                switch (s[pos]) {
+                    case '"': str += '"'; break;
+                    case '\\': str += '\\'; break;
+                    case '/': str += '/'; break;
+                    case 'n': str += '\n'; break;
+                    case 't': str += '\t'; break;
+                    case 'r': str += '\r'; break;
+                    case 'b': str += '\b'; break;
+                    case 'f': str += '\f'; break;
+                    case 'u': {
+                        // parse 4 hex digits
+                        std::string hex;
+                        for (int i = 0; i < 4 && pos + 1 < s.size(); i++) { pos++; hex += s[pos]; }
+                        unsigned long cp = std::stoul(hex, nullptr, 16);
+                        if (cp < 0x80) {
+                            str += (char)cp;
+                        } else if (cp < 0x800) {
+                            str += (char)(0xC0 | (cp >> 6));
+                            str += (char)(0x80 | (cp & 0x3F));
+                        } else {
+                            str += (char)(0xE0 | (cp >> 12));
+                            str += (char)(0x80 | ((cp >> 6) & 0x3F));
+                            str += (char)(0x80 | (cp & 0x3F));
+                        }
+                        break;
+                    }
+                    default: str += s[pos]; break;
+                }
+            } else {
+                str += s[pos];
+            }
+            pos++;
+        }
+        if (pos < s.size()) pos++; // skip closing quote
+        return str;
+    } else if (c == '{') {
+        // object
+        pos++; // skip {
+        Value obj = Value::makeObject("json_object");
+        while (pos < s.size() && s[pos] != '}') {
+            // skip whitespace
+            while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t' || s[pos] == '\n' || s[pos] == '\r')) pos++;
+            // key
+            std::string key = "";
+            if (pos < s.size() && s[pos] == '"') {
+                pos++;
+                while (pos < s.size() && s[pos] != '"') { key += s[pos]; pos++; }
+                if (pos < s.size()) pos++;
+            }
+            // colon
+            while (pos < s.size() && s[pos] != ':') pos++;
+            if (pos < s.size()) pos++;
+            // value
+            Value val = _parseValue(s, pos);
+            obj.mapVal[key] = val;
+            // comma or end
+            while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t' || s[pos] == '\n' || s[pos] == '\r')) pos++;
+            if (pos < s.size() && s[pos] == ',') pos++;
+        }
+        if (pos < s.size()) pos++; // skip }
+        return obj;
+    } else if (c == '[') {
+        // array
+        pos++; // skip [
+        std::vector<Value> arr;
+        while (pos < s.size() && s[pos] != ']') {
+            // skip whitespace
+            while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t' || s[pos] == '\n' || s[pos] == '\r')) pos++;
+            // value
+            arr.push_back(_parseValue(s, pos));
+            // comma or end
+            while (pos < s.size() && (s[pos] == ' ' || s[pos] == '\t' || s[pos] == '\n' || s[pos] == '\r')) pos++;
+            if (pos < s.size() && s[pos] == ',') pos++;
+        }
+        if (pos < s.size()) pos++; // skip ]
+        return arr;
+    } else if (c == 't') {
+        // true
+        pos += 4;
+        return true;
+    } else if (c == 'f') {
+        // false
+        pos += 5;
+        return false;
+    } else if (c == 'n') {
+        // null
+        pos += 4;
+        return Value();
+    } else {
+        // number
+        std::string num;
+        bool isFloat = false;
+        while (pos < s.size() && (isdigit(s[pos]) || s[pos] == '.' || s[pos] == '-' || s[pos] == '+' || s[pos] == 'e' || s[pos] == 'E')) {
+            if (s[pos] == '.') isFloat = true;
+            num += s[pos];
+            pos++;
+        }
+        if (isFloat) return std::stod(num);
+        return (long long)std::stoll(num);
+    }
+}
+
+value jsonToString(val) {
+    std::string result;
+    _jsonSerialize(result, val);
+    return result;
+}
+
+void _jsonSerialize(std::string& out, const Value& val) {
+    if (val.isNull()) {
+        out += "null";
+    } else if (val.isBool()) {
+        out += val.asBool() ? "true" : "false";
+    } else if (val.isInt()) {
+        out += std::to_string(val.asInt());
+    } else if (val.isFloat()) {
+        char buf[64];
+        sprintf(buf, "%.17g", val.asFloat());
+        out += std::string(buf);
+    } else if (val.isString()) {
+        out += '"';
+        for (char c : val.asString()) {
+            switch (c) {
+                case '"': out += "\\\""; break;
+                case '\\': out += "\\\\"; break;
+                case '\n': out += "\\n"; break;
+                case '\t': out += "\\t"; break;
+                case '\r': out += "\\r"; break;
+                case '\b': out += "\\b"; break;
+                case '\f': out += "\\f"; break;
+                default:
+                    if ((unsigned char)c < 0x20) {
+                        char buf[8];
+                        sprintf(buf, "\\u%04x", (unsigned char)c);
+                        out += buf;
+                    } else {
+                        out += c;
+                    }
+            }
+        }
+        out += '"';
+    } else if (val.isArray()) {
+        out += '[';
+        for (size_t i = 0; i < val.arrayVal.size(); i++) {
+            if (i > 0) out += ',';
+            _jsonSerialize(out, val.arrayVal[i]);
+        }
+        out += ']';
+    } else if (val.isObject()) {
+        out += '{';
+        bool first = true;
+        for (auto& kv : val.mapVal) {
+            if (!first) out += ',';
+            first = false;
+            // key
+            out += '"';
+            for (char c : kv.first) {
+                if (c == '"') out += "\\\"";
+                else if (c == '\\') out += "\\\\";
+                else out += c;
+            }
+            out += '"';
+            out += ':';
+            _jsonSerialize(out, kv.second);
+        }
+        out += '}';
+    } else {
+        out += '"';
+        out += val.toString();
+        out += '"';
+    }
+}
+
+value jsonKeys(obj) {
+    std::vector<Value> keys;
+    for (auto& kv : obj.mapVal) {
+        keys.push_back(kv.first);
+    }
+    return keys;
+}
+
+value jsonHas(obj, key) {
+    return obj.mapVal.count(key.asString()) > 0;
+}

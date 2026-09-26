@@ -1,0 +1,390 @@
+// win32.pslib
+// Paper6 标准库 — Win32 函数
+// 注意：参数都是 Value 类型，字符串请用 .asString()，整数用 .asInt()
+// 中文支持：MessageBox 使用 MessageBoxW + utf8_to_wide()，文件路径使用 ACP 版本
+
+value messageBox(text, title) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), MB_OK);
+}
+
+value messageBox(text, title, type) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), (UINT)type.asInt());
+}
+
+value messageBoxOk(text, title) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), MB_OK);
+}
+
+value messageBoxOkCancel(text, title) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), MB_OKCANCEL);
+}
+
+value messageBoxYesNo(text, title) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), MB_YESNO);
+}
+
+value getSystemMetrics(index) {
+    return (long long)GetSystemMetrics(index.asInt());
+}
+
+value getWindowsDirectory() {
+    char buffer[MAX_PATH];
+    GetWindowsDirectoryA(buffer, MAX_PATH);
+    return std::string(buffer);
+}
+
+value getSystemDirectory() {
+    char buffer[MAX_PATH];
+    GetSystemDirectoryA(buffer, MAX_PATH);
+    return std::string(buffer);
+}
+
+value getCurrentDirectory() {
+    char buffer[MAX_PATH];
+    GetCurrentDirectoryA(MAX_PATH, buffer);
+    return std::string(buffer);
+}
+
+value setCurrentDirectory(path) {
+    std::string _p = utf8_to_acp(path.asString());
+    return SetCurrentDirectoryA(_p.c_str()) != 0;
+}
+
+value getEnvironmentVariable(name) {
+    std::string _n = utf8_to_acp(name.asString());
+    char buffer[MAX_PATH];
+    DWORD size = GetEnvironmentVariableA(_n.c_str(), buffer, MAX_PATH);
+    if (size == 0) return "";
+    return std::string(buffer);
+}
+
+value setEnvironmentVariable(name, value) {
+    std::string _n = utf8_to_acp(name.asString());
+    std::string _v = utf8_to_acp(value.asString());
+    return SetEnvironmentVariableA(_n.c_str(), _v.c_str()) != 0;
+}
+
+value getLastError() {
+    return (long long)GetLastError();
+}
+
+value getLastErrorString() {
+    DWORD error = GetLastError();
+    wchar_t* buffer = NULL;
+    FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM,
+                   NULL, error, 0, (LPWSTR)&buffer, 0, NULL);
+    std::wstring wres = buffer ? buffer : L"";
+    LocalFree(buffer);
+    // 宽字符转 UTF-8 返回
+    if (wres.empty()) return std::string("");
+    int alen = WideCharToMultiByte(CP_UTF8, 0, wres.c_str(), (int)wres.size(), NULL, 0, NULL, NULL);
+    std::string ret(alen, 0);
+    WideCharToMultiByte(CP_UTF8, 0, wres.c_str(), (int)wres.size(), &ret[0], alen, NULL, NULL);
+    return ret;
+}
+
+value sleep(ms) {
+    Sleep((DWORD)ms.asInt());
+    return 0;
+}
+
+value getTickCount() {
+    return (long long)GetTickCount();
+}
+
+value getTickCount64() {
+    return (double)GetTickCount64();
+}
+
+value queryPerformanceCounter() {
+    LARGE_INTEGER counter;
+    QueryPerformanceCounter(&counter);
+    return (double)counter.QuadPart;
+}
+
+value queryPerformanceFrequency() {
+    LARGE_INTEGER freq;
+    QueryPerformanceFrequency(&freq);
+    return (double)freq.QuadPart;
+}
+
+value openFileDialog() {
+    OPENFILENAMEA ofn = { sizeof(OPENFILENAMEA) };
+    char file[MAX_PATH] = "";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = MAX_PATH;
+    std::string _title = utf8_to_acp("打开文件");
+    std::string _filter1 = utf8_to_acp("所有文件");
+    char filt[256];
+    size_t pos = 0;
+    memcpy(filt + pos, _filter1.c_str(), _filter1.size()); pos += _filter1.size();
+    filt[pos++] = '\0';
+    const char* all = "*.*";
+    memcpy(filt + pos, all, 3); pos += 3;
+    filt[pos++] = '\0';
+    filt[pos++] = '\0';
+    ofn.lpstrTitle = _title.c_str();
+    ofn.lpstrFilter = filt;
+    ofn.Flags = OFN_FILEMUSTEXIST;
+    if (GetOpenFileNameA(&ofn)) {
+        return std::string(file);
+    }
+    return "";
+}
+
+value openFileDialog(filter, title) {
+    OPENFILENAMEA ofn = { sizeof(OPENFILENAMEA) };
+    char file[MAX_PATH] = "";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = MAX_PATH;
+    std::string _title = utf8_to_acp(title.asString());
+    std::string _fstr = filter.asString();
+    // filter 格式: "描述|*.ext|描述2|*.ext2||" 或 "描述\0*.ext\0\0"
+    // 这里统一处理成带 \0 分隔的 ACP 字符串
+    char filt[1024];
+    size_t pos = 0;
+    size_t i = 0;
+    while (i < _fstr.size() && pos < sizeof(filt) - 2) {
+        if (_fstr[i] == '|') {
+            filt[pos++] = '\0';
+            i++;
+        } else {
+            // 需要把这段 UTF-8 转 ACP 后拷贝
+            size_t j = i;
+            while (j < _fstr.size() && _fstr[j] != '|') j++;
+            std::string seg = _fstr.substr(i, j - i);
+            std::string acp_seg = utf8_to_acp(seg);
+            if (pos + acp_seg.size() < sizeof(filt) - 2) {
+                memcpy(filt + pos, acp_seg.c_str(), acp_seg.size());
+                pos += acp_seg.size();
+            }
+            i = j;
+        }
+    }
+    filt[pos++] = '\0';
+    filt[pos++] = '\0';
+    ofn.lpstrTitle = _title.c_str();
+    ofn.lpstrFilter = filt;
+    ofn.Flags = OFN_FILEMUSTEXIST;
+    if (GetOpenFileNameA(&ofn)) {
+        return std::string(file);
+    }
+    return "";
+}
+
+value saveFileDialog() {
+    OPENFILENAMEA ofn = { sizeof(OPENFILENAMEA) };
+    char file[MAX_PATH] = "";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = MAX_PATH;
+    std::string _title = utf8_to_acp("保存文件");
+    std::string _filter1 = utf8_to_acp("所有文件");
+    char filt[256];
+    size_t pos = 0;
+    memcpy(filt + pos, _filter1.c_str(), _filter1.size()); pos += _filter1.size();
+    filt[pos++] = '\0';
+    const char* all = "*.*";
+    memcpy(filt + pos, all, 3); pos += 3;
+    filt[pos++] = '\0';
+    filt[pos++] = '\0';
+    ofn.lpstrTitle = _title.c_str();
+    ofn.lpstrFilter = filt;
+    ofn.Flags = OFN_OVERWRITEPROMPT;
+    if (GetSaveFileNameA(&ofn)) {
+        return std::string(file);
+    }
+    return "";
+}
+
+value saveFileDialog(filter, title) {
+    OPENFILENAMEA ofn = { sizeof(OPENFILENAMEA) };
+    char file[MAX_PATH] = "";
+    ofn.lpstrFile = file;
+    ofn.nMaxFile = MAX_PATH;
+    std::string _title = utf8_to_acp(title.asString());
+    std::string _fstr = filter.asString();
+    char filt[1024];
+    size_t pos = 0;
+    size_t i = 0;
+    while (i < _fstr.size() && pos < sizeof(filt) - 2) {
+        if (_fstr[i] == '|') {
+            filt[pos++] = '\0';
+            i++;
+        } else {
+            size_t j = i;
+            while (j < _fstr.size() && _fstr[j] != '|') j++;
+            std::string seg = _fstr.substr(i, j - i);
+            std::string acp_seg = utf8_to_acp(seg);
+            if (pos + acp_seg.size() < sizeof(filt) - 2) {
+                memcpy(filt + pos, acp_seg.c_str(), acp_seg.size());
+                pos += acp_seg.size();
+            }
+            i = j;
+        }
+    }
+    filt[pos++] = '\0';
+    filt[pos++] = '\0';
+    ofn.lpstrTitle = _title.c_str();
+    ofn.lpstrFilter = filt;
+    ofn.Flags = OFN_OVERWRITEPROMPT;
+    if (GetSaveFileNameA(&ofn)) {
+        return std::string(file);
+    }
+    return "";
+}
+
+// ===== 便捷 MessageBox 封装 =====
+value messageBoxInfo(text, title) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), MB_OK | MB_ICONINFORMATION);
+}
+
+value messageBoxWarning(text, title) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), MB_OK | MB_ICONWARNING);
+}
+
+value messageBoxError(text, title) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), MB_OK | MB_ICONERROR);
+}
+
+value messageBoxRetryCancel(text, title) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), MB_RETRYCANCEL | MB_ICONQUESTION);
+}
+
+value messageBoxAbortRetryIgnore(text, title) {
+    std::wstring _t = utf8_to_wide(text.asString());
+    std::wstring _c = utf8_to_wide(title.asString());
+    return (long long)MessageBoxW(NULL, _t.c_str(), _c.c_str(), MB_ABORTRETRYIGNORE | MB_ICONQUESTION);
+}
+
+// ===== ShellExecute：打开URL / 启动程序 / 打印文件 等 =====
+// 常用操作: "open" "edit" "print" "explore"
+// 参数可以留空字符串
+value shellExecute(operation, file, params, directory) {
+    std::string _op = operation.asString();
+    std::string _fi = utf8_to_acp(file.asString());
+    std::string _pa = utf8_to_acp(params.asString());
+    std::string _di = utf8_to_acp(directory.asString());
+    HINSTANCE res = ShellExecuteA(NULL,
+        _op.empty() ? NULL : _op.c_str(),
+        _fi.c_str(),
+        _pa.empty() ? NULL : _pa.c_str(),
+        _di.empty() ? NULL : _di.c_str(),
+        SW_SHOWNORMAL);
+    // 返回值 <= 32 表示错误，否则成功
+    return (long long)(INT_PTR)res;
+}
+
+value shellExecute(operation, file) {
+    return shellExecute(operation, file, Value(std::string("")), Value(std::string("")));
+}
+
+// ===== 打开浏览器 URL 便捷函数 =====
+value openUrl(url) {
+    return shellExecute(Value(std::string("open")), url);
+}
+
+// ===== 剪贴板操作 =====
+value clipboardSetText(text) {
+    std::wstring ws = utf8_to_wide(text.asString());
+    if (!OpenClipboard(NULL)) return false;
+    EmptyClipboard();
+    size_t bytes = (ws.size() + 1) * sizeof(wchar_t);
+    HGLOBAL hMem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (!hMem) { CloseClipboard(); return false; }
+    wchar_t* p = (wchar_t*)GlobalLock(hMem);
+    memcpy(p, ws.c_str(), bytes);
+    GlobalUnlock(hMem);
+    SetClipboardData(CF_UNICODETEXT, hMem);
+    CloseClipboard();
+    return true;
+}
+
+value clipboardGetText() {
+    if (!OpenClipboard(NULL)) return std::string("");
+    HANDLE hData = GetClipboardData(CF_UNICODETEXT);
+    std::wstring ws;
+    if (hData) {
+        wchar_t* p = (wchar_t*)GlobalLock(hData);
+        if (p) { ws = p; GlobalUnlock(hData); }
+    }
+    CloseClipboard();
+    if (ws.empty()) return std::string("");
+    int alen = WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), NULL, 0, NULL, NULL);
+    std::string ret(alen, 0);
+    WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), &ret[0], alen, NULL, NULL);
+    return ret;
+}
+
+// ===== 系统信息：用户名 / 计算机名 / 程序路径 / 命令行 =====
+value getUserName() {
+    wchar_t buf[257];
+    DWORD sz = 257;
+    if (!GetUserNameW(buf, &sz)) return std::string("");
+    std::wstring ws(buf);
+    int alen = WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), NULL, 0, NULL, NULL);
+    std::string ret(alen, 0);
+    WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), &ret[0], alen, NULL, NULL);
+    return ret;
+}
+
+value getComputerName() {
+    wchar_t buf[MAX_COMPUTERNAME_LENGTH + 2];
+    DWORD sz = MAX_COMPUTERNAME_LENGTH + 2;
+    if (!GetComputerNameW(buf, &sz)) return std::string("");
+    std::wstring ws(buf);
+    int alen = WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), NULL, 0, NULL, NULL);
+    std::string ret(alen, 0);
+    WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), &ret[0], alen, NULL, NULL);
+    return ret;
+}
+
+value getModuleFileName() {
+    char buf[MAX_PATH];
+    GetModuleFileNameA(NULL, buf, MAX_PATH);
+    return std::string(buf);
+}
+
+value getCommandLine() {
+    wchar_t* wcmd = GetCommandLineW();
+    std::wstring ws(wcmd ? wcmd : L"");
+    if (ws.empty()) return std::string("");
+    int alen = WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), NULL, 0, NULL, NULL);
+    std::string ret(alen, 0);
+    WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), &ret[0], alen, NULL, NULL);
+    return ret;
+}
+
+// ===== 窗口查找 / 前台 =====
+value findWindow(className, title) {
+    std::wstring wc = className.asString().empty() ? L"" : utf8_to_wide(className.asString());
+    std::wstring wt = title.asString().empty() ? L"" : utf8_to_wide(title.asString());
+    HWND h = FindWindowW(
+        wc.empty() ? NULL : wc.c_str(),
+        wt.empty() ? NULL : wt.c_str());
+    return (long long)(INT_PTR)h;
+}
+
+// ===== 输出调试字符串 =====
+value outputDebugString(text) {
+    std::wstring ws = utf8_to_wide(text.asString());
+    OutputDebugStringW(ws.c_str());
+    return 0;
+}

@@ -1,0 +1,100 @@
+// set.pslib
+// Paper6 标准库 — 集合（唯一值）
+
+value createSet() {
+    return Value(std::vector<Value>{});
+}
+
+value setSize(s) {
+    return (long long)s.arrayVal.size();
+}
+
+value setAdd(s, item) {
+    if (!setContains(s, item)) s.arrayVal.push_back(item);
+    return s;
+}
+
+value setRemove(s, item) {
+    for (size_t i = 0; i < s.arrayVal.size(); i++) {
+        if (s.arrayVal[i] == item) { s.arrayVal.erase(s.arrayVal.begin() + i); break; }
+    }
+    return s;
+}
+
+value setContains(s, item) {
+    for (const auto& v : s.arrayVal) {
+        if (v == item) return true;
+    }
+    return false;
+}
+
+value setIsEmpty(s) {
+    return s.arrayVal.empty();
+}
+
+value setClear(s) {
+    s.arrayVal.clear();
+    return s;
+}
+
+// ===== 集合运算 =====
+
+value setUnion(a, b) {
+    Value result = a;
+    for (const auto& v : b.arrayVal) {
+        if (!setContains(result, v)) result.arrayVal.push_back(v);
+    }
+    return result;
+}
+
+value setIntersect(a, b) {
+    std::vector<Value> result;
+    for (const auto& v : a.arrayVal) {
+        if (setContains(b, v)) result.push_back(v);
+    }
+    return Value(result);
+}
+
+value setDiff(a, b) {
+    std::vector<Value> result;
+    for (const auto& v : a.arrayVal) {
+        if (!setContains(b, v)) result.push_back(v);
+    }
+    return Value(result);
+}
+
+value setSymmetricDiff(a, b) {
+    std::vector<Value> result;
+    for (const auto& v : a.arrayVal) {
+        if (!setContains(b, v)) result.push_back(v);
+    }
+    for (const auto& v : b.arrayVal) {
+        if (!setContains(a, v)) result.push_back(v);
+    }
+    return Value(result);
+}
+
+value setSubset(a, b) {
+    for (const auto& v : a.arrayVal) {
+        if (!setContains(b, v)) return false;
+    }
+    return true;
+}
+
+// ===== 工具 =====
+
+value setCopy(s) {
+    return Value(s.arrayVal);
+}
+
+value setUnique(arr) {
+    std::vector<Value> result;
+    for (const auto& v : arr.arrayVal) {
+        bool found = false;
+        for (const auto& r : result) {
+            if (r == v) { found = true; break; }
+        }
+        if (!found) result.push_back(v);
+    }
+    return Value(result);
+}

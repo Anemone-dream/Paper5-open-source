@@ -1,0 +1,97 @@
+// array.pslib
+// Paper6 标准库 — 数组函数
+// 注意：参数 arr 是 Value 类型，数组内容在 arr.arrayVal (std::vector<Value>) 中
+
+value push(arr, item) {
+    arr.arrayVal.push_back(item);
+    return arr;
+}
+
+value pop(arr) {
+    if (arr.arrayVal.empty()) return Value();
+    Value last = arr.arrayVal.back();
+    arr.arrayVal.pop_back();
+    return last;
+}
+
+value shift(arr) {
+    if (arr.arrayVal.empty()) return Value();
+    Value first = arr.arrayVal[0];
+    arr.arrayVal.erase(arr.arrayVal.begin());
+    return first;
+}
+
+value unshift(arr, item) {
+    arr.arrayVal.insert(arr.arrayVal.begin(), item);
+    return arr;
+}
+
+value clear(arr) {
+    arr.arrayVal.clear();
+    return arr;
+}
+
+value contains(arr, item) {
+    for (const auto& v : arr.arrayVal) {
+        if (v == item) return true;
+    }
+    return false;
+}
+
+value indexOf(arr, item) {
+    for (size_t i = 0; i < arr.arrayVal.size(); i++) {
+        if (arr.arrayVal[i] == item) return (long long)i;
+    }
+    return (long long)-1;
+}
+
+// size/isEmpty 已在 container.pslib 中定义
+
+value reverse(arr) {
+    std::reverse(arr.arrayVal.begin(), arr.arrayVal.end());
+    return arr;
+}
+
+value sort(arr) {
+    std::sort(arr.arrayVal.begin(), arr.arrayVal.end(), [](const Value& a, const Value& b) {
+        return a.toString() < b.toString();
+    });
+    return arr;
+}
+
+value sum(arr) {
+    double total = 0;
+    for (const auto& v : arr.arrayVal) {
+        if (v.isInt()) total += (double)v.asInt();
+        else if (v.isFloat()) total += v.asFloat();
+    }
+    return total;
+}
+
+value average(arr) {
+    if (arr.arrayVal.empty()) return 0;
+    double total = 0;
+    for (const auto& v : arr.arrayVal) {
+        if (v.isInt()) total += (double)v.asInt();
+        else if (v.isFloat()) total += v.asFloat();
+    }
+    return total / (double)arr.arrayVal.size();
+}
+
+value max(arr) {
+    if (arr.arrayVal.empty()) return Value();
+    Value maxVal = arr.arrayVal[0];
+    for (const auto& v : arr.arrayVal) {
+        if (v.toString() > maxVal.toString()) maxVal = v;
+    }
+    return maxVal;
+}
+
+value min(arr) {
+    if (arr.arrayVal.empty()) return Value();
+    Value minVal = arr.arrayVal[0];
+    for (const auto& v : arr.arrayVal) {
+        if (v.toString() < minVal.toString()) minVal = v;
+    }
+    return minVal;
+}

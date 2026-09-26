@@ -1,0 +1,94 @@
+// io.pslib
+// Paper6 标准库 — 文件操作（参数为 Value，统一用 .asString() 转 std::string）
+
+value readFile(path) {
+    std::ifstream file(path.asString());
+    if (!file.is_open()) return "";
+    std::string content((std::istreambuf_iterator<char>(file)),
+                         std::istreambuf_iterator<char>());
+    return content;
+}
+
+value readLines(path) {
+    std::ifstream file(path.asString());
+    std::vector<Value> lines;
+    std::string line;
+    while (std::getline(file, line)) {
+        lines.push_back(line);
+    }
+    return lines;
+}
+
+value writeFile(path, content) {
+    // content 来自 Win32 A 系列 API（GetWindowTextA 等），是 ACP 编码字节
+    // 转为 UTF-8 后写入，保证 Paper6 源文件编码一致性
+    std::string acp_str = content.asString();
+    int wlen = MultiByteToWideChar(CP_ACP, 0, acp_str.c_str(), (int)acp_str.size(), NULL, 0);
+    if (wlen <= 0) return false;
+    std::wstring ws(wlen, 0);
+    MultiByteToWideChar(CP_ACP, 0, acp_str.c_str(), (int)acp_str.size(), &ws[0], wlen);
+    int u8len = WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), NULL, 0, NULL, NULL);
+    if (u8len <= 0) return false;
+    std::string u8(u8len, 0);
+    WideCharToMultiByte(CP_UTF8, 0, ws.c_str(), (int)ws.size(), &u8[0], u8len, NULL, NULL);
+
+    std::ofstream file(path.asString(), std::ios::binary);
+    if (!file.is_open()) return false;
+    // 写 UTF-8 BOM
+    file << "\xEF\xBB\xBF";
+    file << u8;
+    return true;
+}
+
+value appendFile(path, content) {
+    std::ofstream file(path.asString(), std::ios::app);
+    if (!file.is_open()) return false;
+    file << content.asString();
+    return true;
+}
+
+value fileExists(path) {
+    std::ifstream file(path.asString());
+    return file.good();
+}
+
+value deleteFile(path) {
+    return std::remove(path.asString().c_str()) == 0;
+}
+
+value copyFile(src, dst) {
+    std::ifstream srcFile(src.asString(), std::ios::binary);
+    if (!srcFile.is_open()) return false;
+    std::ofstream dstFile(dst.asString(), std::ios::binary);
+    if (!dstFile.is_open()) return false;
+    dstFile << srcFile.rdbuf();
+    return true;
+}
+
+value moveFile(src, dst) {
+    if (!copyFile(src, dst)) return false;
+    deleteFile(src);
+    return true;
+}
+
+value getFileSize(path) {
+    std::ifstream file(path.asString(), std::ios::binary | std::ios::ate);
+    if (!file.is_open()) return -1;
+    return (int)file.tellg();
+}
+
+value listFiles(path) {
+    std::vector<Value> result;
+    for (const auto& entry : std::filesystem::directory_iterator(path.asString())) {
+        result.push_back(entry.path().string());
+    }
+    return result;
+}
+
+value createDirectory(path) {
+    return std::filesystem::create_directory(path.asString());
+}
+
+value deleteDirectory(path) {
+    return std::filesystem::remove_all(path.asString()) > 0;
+}

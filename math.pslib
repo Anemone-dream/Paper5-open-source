@@ -1,0 +1,82 @@
+// math.pslib - 适配动态 Value (asFloat / explicit cast to double)
+#include <cmath>
+#include <cstdlib>
+
+value abs(x) {
+    double v = (double)x;
+    return v < 0 ? Value(-v) : Value(v);
+}
+
+value min(a, b) {
+    return (a < b) ? a : b;
+}
+
+value max(a, b) {
+    return (a > b) ? a : b;
+}
+
+value sin(x) {
+    return std::sin((double)x);
+}
+
+value cos(x) {
+    return std::cos((double)x);
+}
+
+value tan(x) {
+    return std::tan((double)x);
+}
+
+value asin(x) {
+    return std::asin((double)x);
+}
+
+value acos(x) {
+    return std::acos((double)x);
+}
+
+value atan(x) {
+    return std::atan((double)x);
+}
+
+value sqrt(x) {
+    return std::sqrt((double)x);
+}
+
+value pow(x, y) {
+    return std::pow((double)x, (double)y);
+}
+
+value exp(x) {
+    return std::exp((double)x);
+}
+
+value log(x) {
+    return std::log((double)x);
+}
+
+value log10(x) {
+    return std::log10((double)x);
+}
+
+value floor(x) {
+    return (long long)std::floor((double)x);
+}
+
+value ceil(x) {
+    return (long long)std::ceil((double)x);
+}
+
+value round(x) {
+    return (long long)std::llround((double)x);
+}
+
+value random() {
+    return (double)rand() / (double)RAND_MAX;
+}
+
+value random(min, max) {
+    double lo = (double)min;
+    double hi = (double)max;
+    return lo + (double)rand() / (double)RAND_MAX * (hi - lo);
+}

@@ -1,0 +1,127 @@
+// string.pslib - 适配动态 Value (asString / asInt / asBool ...)
+value len(s) {
+    return (long long)s.asString().size();
+}
+
+value sub(s, start, end) {
+    std::string _s = s.asString();
+    long long a = start.asInt();
+    long long b = end.asInt();
+    return _s.substr(a, b - a);
+}
+
+value split(s, delim) {
+    std::string _s = s.asString();
+    std::string _d = delim.asString();
+    std::vector<Value> result;
+    size_t pos = 0;
+    size_t found;
+    while ((found = _s.find(_d, pos)) != std::string::npos) {
+        result.push_back(Value(_s.substr(pos, found - pos)));
+        pos = found + _d.size();
+    }
+    result.push_back(Value(_s.substr(pos)));
+    return result;
+}
+
+value join(arr, delim) {
+    std::string _d = delim.asString();
+    std::string result;
+    for (size_t i = 0; i < arr.arrayVal.size(); i++) {
+        if (i > 0) result += _d;
+        result += arr.arrayVal[i].toString();
+    }
+    return result;
+}
+
+value trim(s) {
+    std::string _s = s.asString();
+    size_t start = _s.find_first_not_of(" \t\n\r");
+    if (start == std::string::npos) return "";
+    size_t end = _s.find_last_not_of(" \t\n\r");
+    return _s.substr(start, end - start + 1);
+}
+
+value upper(s) {
+    std::string result = s.asString();
+    for (char& c : result) c = (char)toupper((unsigned char)c);
+    return result;
+}
+
+value lower(s) {
+    std::string result = s.asString();
+    for (char& c : result) c = (char)tolower((unsigned char)c);
+    return result;
+}
+
+value replace(s, old, new) {
+    std::string result = s.asString();
+    std::string _old = old.asString();
+    std::string _new = new.asString();
+    size_t pos = 0;
+    while ((pos = result.find(_old, pos)) != std::string::npos) {
+        result.replace(pos, _old.size(), _new);
+        pos += _new.size();
+    }
+    return result;
+}
+
+value find(s, sub) {
+    size_t pos = s.asString().find(sub.asString());
+    if (pos == std::string::npos) return -1;
+    return (long long)pos;
+}
+
+value find(s, sub, start) {
+    size_t pos = s.asString().find(sub.asString(), (size_t)start.asInt());
+    if (pos == std::string::npos) return -1;
+    return (long long)pos;
+}
+
+value startsWith(s, prefix) {
+    std::string _s = s.asString();
+    std::string _p = prefix.asString();
+    if (_p.size() > _s.size()) return false;
+    return _s.substr(0, _p.size()) == _p;
+}
+
+value endsWith(s, suffix) {
+    std::string _s = s.asString();
+    std::string _f = suffix.asString();
+    if (_f.size() > _s.size()) return false;
+    return _s.substr(_s.size() - _f.size()) == _f;
+}
+
+value repeat(s, count) {
+    std::string _s = s.asString();
+    long long n = count.asInt();
+    if (n < 0) n = 0;
+    std::string result;
+    result.reserve(_s.size() * (size_t)n);
+    for (long long i = 0; i < n; i++) result += _s;
+    return result;
+}
+
+value padLeft(s, totalWidth, paddingChar) {
+    std::string _s = s.asString();
+    long long w = totalWidth.asInt();
+    std::string _c = paddingChar.asString();
+    char pc = _c.empty() ? ' ' : _c[0];
+    if ((long long)_s.size() >= w) return _s;
+    return std::string((size_t)(w - (long long)_s.size()), pc) + _s;
+}
+
+value padRight(s, totalWidth, paddingChar) {
+    std::string _s = s.asString();
+    long long w = totalWidth.asInt();
+    std::string _c = paddingChar.asString();
+    char pc = _c.empty() ? ' ' : _c[0];
+    if ((long long)_s.size() >= w) return _s;
+    return _s + std::string((size_t)(w - (long long)_s.size()), pc);
+}
+
+value reverse(s) {
+    std::string result = s.asString();
+    std::reverse(result.begin(), result.end());
+    return result;
+}

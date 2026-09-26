@@ -1,0 +1,85 @@
+// regex.pslib
+// Paper6 标准库 — 正则表达式 (C++ <regex>)
+
+value regexMatch(pattern, text) {
+    try {
+        std::regex re(pattern.asString());
+        std::string t = text.asString();
+        return std::regex_search(t, re) ? true : false;
+    } catch (...) {
+        return false;
+    }
+}
+
+value regexFind(pattern, text) {
+    try {
+        std::regex re(pattern.asString());
+        std::smatch match;
+        std::string t = text.asString();
+        if (std::regex_search(t, match, re)) {
+            Value m = Value::makeObject("match");
+            for (size_t i = 0; i < match.size(); i++) {
+                m.mapVal[std::to_string(i)] = match[i].str();
+            }
+            return m;
+        }
+        return Value();
+    } catch (...) {
+        return Value();
+    }
+}
+
+value regexCapture(pattern, text, groupIndex) {
+    try {
+        std::regex re(pattern.asString());
+        std::smatch match;
+        std::string t = text.asString();
+        int gi = groupIndex.asInt();
+        if (std::regex_search(t, match, re) && gi < (int)match.size()) {
+            return match[gi].str();
+        }
+        return "";
+    } catch (...) {
+        return "";
+    }
+}
+
+value regexReplace(pattern, text, replacement) {
+    try {
+        std::regex re(pattern.asString());
+        std::string t = text.asString();
+        return std::regex_replace(t, re, replacement.asString());
+    } catch (...) {
+        return text.asString();
+    }
+}
+
+value regexSplit(pattern, text) {
+    try {
+        std::regex re(pattern.asString());
+        std::string t = text.asString();
+        std::sregex_token_iterator it(t.begin(), t.end(), re, -1);
+        std::sregex_token_iterator end;
+        std::vector<Value> result;
+        for (; it != end; ++it) {
+            result.push_back(it->str());
+        }
+        return result;
+    } catch (...) {
+        return Value();
+    }
+}
+
+value regexCount(pattern, text) {
+    try {
+        std::regex re(pattern.asString());
+        std::string t = text.asString();
+        auto it = std::sregex_iterator(t.begin(), t.end(), re);
+        auto end = std::sregex_iterator();
+        int count = 0;
+        for (; it != end; ++it) count++;
+        return count;
+    } catch (...) {
+        return 0;
+    }
+}

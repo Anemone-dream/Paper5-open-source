@@ -1,0 +1,211 @@
+// container.pslib
+// Paper6 标准库 — container 容器函数
+
+// ===== 基本操作 =====
+
+value size(cnt) {
+    if (!cnt.isContainer()) return (long long)0;
+    return (long long)cnt.arrayVal.size();
+}
+
+value isEmpty(cnt) {
+    if (!cnt.isContainer()) return true;
+    return cnt.arrayVal.empty();
+}
+
+value front(cnt) {
+    if (!cnt.isContainer() || cnt.arrayVal.empty()) return Value();
+    return cnt.arrayVal.front();
+}
+
+value back(cnt) {
+    if (!cnt.isContainer() || cnt.arrayVal.empty()) return Value();
+    return cnt.arrayVal.back();
+}
+
+value at(cnt, index) {
+    if (!cnt.isContainer()) return Value();
+    long long i = index.asInt();
+    if (i < 0) i = (long long)cnt.arrayVal.size() + i;
+    if (i < 0 || i >= (long long)cnt.arrayVal.size()) return Value();
+    return cnt.arrayVal[(size_t)i];
+}
+
+// ===== 增删 =====
+
+value push(cnt, item) {
+    cnt.arrayVal.push_back(item);
+    return cnt;
+}
+
+value unshift(cnt, item) {
+    cnt.arrayVal.insert(cnt.arrayVal.begin(), item);
+    return cnt;
+}
+
+value pop(cnt) {
+    if (cnt.arrayVal.empty()) return Value();
+    Value last = cnt.arrayVal.back();
+    cnt.arrayVal.pop_back();
+    return last;
+}
+
+value shift(cnt) {
+    if (cnt.arrayVal.empty()) return Value();
+    Value first = cnt.arrayVal[0];
+    cnt.arrayVal.erase(cnt.arrayVal.begin());
+    return first;
+}
+
+value insert(cnt, index, item) {
+    long long i = index.asInt();
+    if (i < 0) i = (long long)cnt.arrayVal.size() + i;
+    if (i < 0) i = 0;
+    if (i > (long long)cnt.arrayVal.size()) i = (long long)cnt.arrayVal.size();
+    cnt.arrayVal.insert(cnt.arrayVal.begin() + (size_t)i, item);
+    return cnt;
+}
+
+value remove(cnt, index) {
+    long long i = index.asInt();
+    if (i < 0) i = (long long)cnt.arrayVal.size() + i;
+    if (i < 0 || i >= (long long)cnt.arrayVal.size()) return cnt;
+    cnt.arrayVal.erase(cnt.arrayVal.begin() + (size_t)i);
+    return cnt;
+}
+
+value clear(cnt) {
+    cnt.arrayVal.clear();
+    return cnt;
+}
+
+// ===== 查询 =====
+
+value contains(cnt, item) {
+    for (const auto& v : cnt.arrayVal) {
+        if (v == item) return true;
+    }
+    return false;
+}
+
+value indexOf(cnt, item) {
+    for (size_t i = 0; i < cnt.arrayVal.size(); i++) {
+        if (cnt.arrayVal[i] == item) return (long long)i;
+    }
+    return (long long)-1;
+}
+
+value count(cnt, item) {
+    long long c = 0;
+    for (const auto& v : cnt.arrayVal) {
+        if (v == item) c++;
+    }
+    return c;
+}
+
+// ===== 切片 =====
+
+value slice(cnt, start, end) {
+    long long s = start.asInt();
+    long long e = end.asInt();
+    long long n = (long long)cnt.arrayVal.size();
+    if (s < 0) s = n + s;
+    if (e < 0) e = n + e;
+    if (s < 0) s = 0;
+    if (e > n) e = n;
+    if (s >= e) return Value(std::vector<Value>{});
+    std::vector<Value> result(cnt.arrayVal.begin() + (size_t)s, cnt.arrayVal.begin() + (size_t)e);
+    return Value(result);
+}
+
+value concat(cnt, other) {
+    std::vector<Value> result = cnt.arrayVal;
+    result.insert(result.end(), other.arrayVal.begin(), other.arrayVal.end());
+    return Value(result);
+}
+
+// ===== 排序反转 =====
+
+value reverse(cnt) {
+    std::reverse(cnt.arrayVal.begin(), cnt.arrayVal.end());
+    return cnt;
+}
+
+value sort(cnt) {
+    std::sort(cnt.arrayVal.begin(), cnt.arrayVal.end(), [](const Value& a, const Value& b) {
+        return a.toString() < b.toString();
+    });
+    return cnt;
+}
+
+value sortNumbers(cnt) {
+    std::sort(cnt.arrayVal.begin(), cnt.arrayVal.end(), [](const Value& a, const Value& b) {
+        return (double)a < (double)b;
+    });
+    return cnt;
+}
+
+// ===== 数学 =====
+
+value sum(cnt) {
+    double total = 0;
+    for (const auto& v : cnt.arrayVal) {
+        if (v.isInt()) total += (double)v.asInt();
+        else if (v.isFloat()) total += v.asFloat();
+    }
+    return total;
+}
+
+value average(cnt) {
+    if (cnt.arrayVal.empty()) return 0;
+    double total = 0;
+    for (const auto& v : cnt.arrayVal) {
+        if (v.isInt()) total += (double)v.asInt();
+        else if (v.isFloat()) total += v.asFloat();
+    }
+    return total / (double)cnt.arrayVal.size();
+}
+
+value max(cnt) {
+    if (cnt.arrayVal.empty()) return Value();
+    Value mx = cnt.arrayVal[0];
+    for (const auto& v : cnt.arrayVal) {
+        if ((double)v > (double)mx) mx = v;
+    }
+    return mx;
+}
+
+value min(cnt) {
+    if (cnt.arrayVal.empty()) return Value();
+    Value mn = cnt.arrayVal[0];
+    for (const auto& v : cnt.arrayVal) {
+        if ((double)v < (double)mn) mn = v;
+    }
+    return mn;
+}
+
+// ===== 字符串 =====
+
+value join(cnt, delim) {
+    std::string _d = delim.asString();
+    std::string result;
+    for (size_t i = 0; i < cnt.arrayVal.size(); i++) {
+        if (i > 0) result += _d;
+        result += cnt.arrayVal[i].toString();
+    }
+    return result;
+}
+
+// ===== 去重 =====
+
+value unique(cnt) {
+    std::vector<Value> result;
+    for (const auto& v : cnt.arrayVal) {
+        bool found = false;
+        for (const auto& r : result) {
+            if (r == v) { found = true; break; }
+        }
+        if (!found) result.push_back(v);
+    }
+    return Value(result);
+}
